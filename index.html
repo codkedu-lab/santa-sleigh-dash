@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Santa sleigh dash</title>
+<meta name="claude:search" content="A Christmas motion game for one or two players, made for a phone mirrored to a TV. Players take a selfie, become Santa in a sleigh, raise their arms to fly over a snowy night village drawn in a soft 3D storybook style, dodge grumpy clouds and tall chimneys over three levels and clap to drop gifts into chimneys before time runs out. Two players race side by side on a split screen. Also plays by touch or keyboard. Similar to a body-controlled endless runner or a Kinect party game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Santa dash">
+<style>
+@font-face{font-family:"Lilita One";src:url(fonts/lilita.woff2)}@font-face{font-family:Pacifico;src:url(fonts/pacifico.woff2)}@font-face{font-family:Nunito;font-weight:200 1000;src:url(fonts/nunito.woff2)}
+#offline{background:#0d1f49;border-radius:12px;padding:6px 12px;width:fit-content}#home #offline{font-size:14px;margin:0}
+#helpBox h2{display:flex;justify-content:space-between;align-items:center}
+:root{color-scheme:dark;--red:#d8262f;--green:#1f9d55;--snow:#fff8ec;--gold:#ffd257;--night:#142a5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0b1a45;color:var(--snow);font:700 17px/1.4 Nunito,system-ui,sans-serif}
+body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#cam{position:fixed;width:2px;height:2px;opacity:.01;left:0;top:0;pointer-events:none}
+[hidden]{display:none!important}
+.screen{position:fixed;inset:0;overflow-y:auto;display:grid;align-items:center;
+ padding:max(14px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+h1,h2{font:400 clamp(34px,8cqmin,64px)/1.02 "Lilita One",Nunito,sans-serif;margin:0 0 8px;text-shadow:0 4px 0 #0b1a3e}
+h2{font-size:clamp(28px,6.4cqmin,48px)}
+p{margin:0 0 12px;max-width:44ch;text-shadow:0 1px 3px #0b1a3e}
+button,.btn{font:400 20px/1.1 "Lilita One",Nunito,sans-serif;color:#fff;background:var(--red);border:0;border-radius:16px;min-height:52px;padding:12px 22px;box-shadow:0 5px 0 #8d1219;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+button:active,.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #8d1219}
+button:focus-visible,.btn:focus-within,summary:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+button:disabled{opacity:.55}
+.quiet{background:#2b4a8f;box-shadow:0 5px 0 #0d1f49}
+.quiet:active{box-shadow:0 1px 0 #0d1f49}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 14px}
+.pick{display:inline-flex;background:#0d1f49;border-radius:16px;padding:4px}
+.pick button{background:none;box-shadow:none;transform:none;font-size:18px;min-height:46px;padding:8px 16px;border-radius:12px;color:#cfdcff}
+.pick button[aria-pressed=true]{background:var(--snow);color:#142a5c}
+#home>div{max-width:480px}#logo{display:block;height:clamp(52px,17cqmin,110px);margin:0 0 4px -4px}#home h1{font:400 clamp(34px,10cqmin,66px)/1.25 Pacifico,"Lilita One",cursive;margin:0 0 4px;text-shadow:0 3px 6px #0b1a3e}
+details{max-width:46ch;background:#0d1f49;border-radius:14px;padding:4px 16px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:17px}
+details ul{margin:0 0 12px;padding-left:20px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;max-width:1000px;margin:auto;width:100%}
+.two canvas{display:block;margin:auto;border-radius:24px;background:#0d1f49;max-width:100%;max-height:82cqh}
+@container(max-aspect-ratio:1/1){.two{grid-template-columns:minmax(0,1fr);gap:14px}.two canvas{max-height:48cqh}.home-bottom{align-items:end}}
+.dim{background:#0f2250}
+#msg{color:var(--gold);min-height:1.4em}
+ol{margin:0 0 14px;padding-left:24px;max-width:44ch}
+li{margin-bottom:5px}
+#results{text-align:center;justify-items:center;background:#0f2250cc}
+#podium{display:flex;gap:34px;justify-content:center;margin:0 0 10px}
+#podium canvas{height:min(34cqh,230px);display:block;margin:auto}
+#podium b{display:block;font:400 clamp(30px,7cqmin,54px)/1 "Lilita One",sans-serif;color:var(--gold)}
+#results .row{justify-content:center}#results p{margin-inline:auto}
+#bar{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:8px}
+#bar button{font-size:15px;min-height:44px;padding:8px 14px;border-radius:12px;opacity:.85}
+#load{height:12px;border-radius:9px;background:#0d1f49;overflow:hidden;max-width:360px;margin-bottom:12px}
+#load i{display:block;height:100%;width:5%;background:var(--gold);transition:width .3s}
+@container(max-height:460px){#logo{height:46px}#home h1{font-size:31px;margin:0}#home p{margin-bottom:8px;font-size:15px}#home .row{margin-bottom:10px}#home #msg:empty{display:none}#home .row button{min-height:44px;padding:8px 16px;font-size:18px}}
+#app{position:fixed;left:0;top:0;width:100%;height:100%;transform-origin:0 0;container-type:size;overflow:hidden}
+#helpBox{background:#0f2250;z-index:5}#helpBox>div{max-width:940px;margin:auto;width:100%}
+.moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:8px 0 14px}
+.moves div{background:#fff8ec;color:#142a5c;border-radius:18px;padding:8px 10px;text-align:center}.moves canvas{width:100%;max-width:190px;display:block;margin:auto}
+.moves b{font:400 21px/1.15 "Lilita One",sans-serif;color:#c4202a;display:block}
+#turn{color:#ffd257;margin:0 0 6px}
+@container(max-height:460px){.pick button{min-height:40px!important;font-size:16px!important}#home .row{margin-bottom:7px}.moves canvas{max-width:130px}}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="game" aria-label="Game view"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+
+<section class="screen home-bottom" id="home"><div>
+  <img id="logo" src="art/logo.webp" alt="WizeFloor: move, play, educate">
+  <h1>Merry Christmas</h1>
+  <p>Arms up to fly up. Arms down to fly down. Clap to drop a gift!</p>
+  <div class="row">
+    <div class="pick" id="pickN" role="group" aria-label="Players"><button data-v="1" aria-pressed="true">1 player</button><button data-v="2" aria-pressed="false">2 players</button></div>
+    <div class="pick" id="pickT" role="group" aria-label="Game time"><button data-v="60" aria-pressed="true">60 sec</button><button data-v="90" aria-pressed="false">90 sec</button></div>
+  </div>
+  <div class="row"><div class="pick" id="pickD" role="group" aria-label="Difficulty"><button data-v="0" aria-pressed="false">Easy</button><button data-v="1" aria-pressed="true">Normal</button><button data-v="2" aria-pressed="false">Hard</button></div></div>
+  <div class="row"><button id="go">Play with camera</button><button id="goTouch" class="quiet">Play by touch</button><button id="help" class="quiet">How to play</button></div>
+  <p id="turn" hidden>Turn your phone sideways. For the TV, switch off the phone's rotation lock.</p><p id="msg" role="status"></p><p id="offline" hidden></p>
+</div></section>
+
+<section class="screen dim" id="photo" hidden><div class="two">
+  <canvas id="shot" width="600" height="600"></canvas>
+  <div><h2 id="photoT">Player 1, smile!</h2><p id="photoP"></p>
+    <div class="row" id="takeRow"><button id="take">Take photo</button><label class="btn quiet" id="pickLabel">Choose a photo<input id="file" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label><button id="skip" class="quiet">Skip</button></div>
+    <div class="row" id="keepRow" hidden><button id="keep">Use this Santa</button><button id="again" class="quiet">Try again</button></div>
+  </div></div></section>
+
+<section class="screen dim" id="ready" hidden><div class="two">
+  <canvas id="mirror" width="640" height="480"></canvas>
+  <div><h2>Get into place</h2>
+    <ol><li>Turn the phone sideways and stand it under the TV, screen facing you.</li><li>Step back about 2 metres, until your head and hips show.</li><li id="sideTip">Two players: Player 1 stands on the left, Player 2 on the right.</li><li>Raise one hand when you are ready.</li></ol>
+    <div id="load"><i></i></div>
+    <p id="readyMsg" role="status" style="color:var(--gold)">Getting the motion camera ready…</p>
+    <div class="row"><button id="startNow" class="quiet">Start now</button><button id="back1" class="quiet">Back</button></div>
+  </div></div></section>
+
+<section class="screen" id="results" hidden><div>
+  <h2 id="resT"></h2><div id="podium"></div><p id="resP"></p>
+  <div class="row"><button id="replay">Play again</button><button id="newFaces" class="quiet">New players</button></div>
+</div></section>
+
+<section class="screen" id="helpBox" hidden><div>
+  <h2>How to play <button id="helpClose">Got it</button></h2>
+  <div class="moves"><div><canvas width="260" height="200"></canvas><b>Arms up</b>Santa flies up</div><div><canvas width="260" height="200"></canvas><b>Arms down</b>Santa flies down</div><div><canvas width="260" height="200"></canvas><b>Clap</b>Drops a gift when the arrow is yellow</div></div>
+  <p>Each gift in a chimney is +1. Hitting a cloud or a tall chimney is -1. There are 3 levels, and each one is faster.</p>
+  <p><b>Play by touch:</b> slide your finger up or down to fly. Tap to drop a gift. With 2 players, each uses their own half.</p>
+  <p><b>Show it on the TV, iPhone:</b> Control Centre, Screen Mirroring, pick your TV. <b>Android:</b> swipe down, Cast or Smart View, pick your TV. Use the same Wi-Fi, or an HDMI adapter.</p>
+  <p>Your photos stay on this phone. They are gone when you close the page.</p>
+</div></section>
+
+<div id="bar" hidden><button id="skipLearn">Skip practice</button><button id="mute" class="quiet">Sound off</button><button id="quit" class="quiet">Stop</button></div>
+
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
