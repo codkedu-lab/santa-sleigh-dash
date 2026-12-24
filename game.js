@@ -1,11 +1,27 @@
 // Santa sleigh dash. Everything runs on the phone: no server, no paid service.
+import { ZH } from './lang.js';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
 const cv = $('game'), cx = cv.getContext('2d'), video = $('cam');
 const COLORS = ['#e0313a', '#22a45d'], DARK = ['#9c1620', '#12703c'];
-const HUD = '"Lilita One",Nunito,sans-serif';
+const TC = '"PingFang TC","PingFang HK","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei"', HUD = `"Lilita One",${TC},Nunito,sans-serif`, BODY = `Nunito,${TC},sans-serif`;
+const HAN = /[\u3000-\u9fff\uff00-\uffef]/;
+
+/* ---------- English or Traditional Chinese (words are in lang.js) ---------- */
+let lang = 'en'; try { lang = localStorage.getItem('sleigh-lang') || (/^zh/i.test(navigator.language) ? 'zh' : 'en'); } catch {}
+const T = (s, n) => ((lang === 'zh' && ZH[s]) || s).replace('{n}', n);
+const fixed = []; // the words written in index.html
+{ const w = document.createTreeWalker($('app'), NodeFilter.SHOW_TEXT); while (w.nextNode()) { const k = w.currentNode.data.trim(); if (ZH[k]) fixed.push([w.currentNode, k, w.currentNode.data.split(k)]); } }
+let offlineKey = '';
+function setLang(l) {
+  lang = l; try { localStorage.setItem('sleigh-lang', l); } catch {}
+  document.documentElement.lang = l === 'zh' ? 'zh-Hant' : 'en';
+  for (const [n, k, [a, b]] of fixed) n.data = a + T(k) + b;
+  $('mute').textContent = T(S.muted ? 'Sound on' : 'Sound off'); $('msg').textContent = ''; $('offline').textContent = offlineKey && T(offlineKey);
+  for (const b of $('pickL').children) b.setAttribute('aria-pressed', b.dataset.v === l);
+}
 
 const S = { mode: 'home', n: 1, len: 60, diff: 1, learned: false, help: false, touch: false, muted: false, photoOf: 0, faces: [null, null] };
 
@@ -27,7 +43,7 @@ function path(c, d, fill, stroke, lw) {
   if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(p); }
 }
 function label(c, s, x, y, size, fill, align = 'center', edge = '#0b1a3e') {
-  c.font = `400 ${size}px ${HUD}`; c.textAlign = align; c.textBaseline = 'middle';
+  c.font = `${HAN.test(s) ? 900 : 400} ${size}px ${HUD}`; c.textAlign = align; c.textBaseline = 'middle';
   c.lineJoin = 'round'; c.lineWidth = size * .2; c.strokeStyle = edge; c.strokeText(s, x, y); c.fillStyle = fill; c.fillText(s, x, y);
 }
 
@@ -133,7 +149,7 @@ function drop(i) {
   W.gifts.push({ i, x0: px(i) - 10, y0: p.y - hop(p) + 50, t: 0, dur: .4 + Math.max(0, (h ? mouthY(h) : MOUTH_Y) - p.y) / 1000, h, x: 0, y: 0 }); sfx('drop');
 }
 function leap(i) { const p = P[i]; if (!['play', 'learn'].includes(S.mode) || !p || p.jump > 0 || p.rest > 0) return; p.jump = JUMP; p.rest = 1.9; p.leaps = (p.leaps || 0) + 1; sfx('jump'); }
-function pop(i, x, y, text, col) { W.fx.push({ i, x, y, text, col, t: 0 }); }
+function pop(i, x, y, text, col, big) { W.fx.push({ i, big, x, y, text, col, t: 0 }); }
 function burst(i, x, y, cols) { for (let k = 0; k < 14; k++) W.fx.push({ i, x, y, vx: rand(-190, 190), vy: rand(-330, -60), col: cols[k % cols.length], t: 0, r: rand(4, 9) }); }
 
 function step(dt) {
@@ -141,7 +157,7 @@ function step(dt) {
   if (!moving) return;
   if (playing) {
     W.left -= dt; const st = Math.min(2, Math.floor((1 - W.left / S.len) * 3));
-    if (st > W.stage) { W.stage = st; P.forEach(p => pop(p.i, V.w / 2, 300, `Level ${st + 1}!`, '#ffd257')); sfx('end'); }
+    if (st > W.stage) { W.stage = st; P.forEach(p => pop(p.i, V.w / 2, 300, T('Level {n}!', st + 1), '#ffd257', true)); sfx('end'); }
     W.speed += (245 + 45 * level() - W.speed) * Math.min(1, dt * 2);
   } else W.speed = learning ? 220 : 150;
   W.dist += W.speed * dt; spawn();
@@ -153,13 +169,13 @@ function step(dt) {
     p.jump = Math.max(0, p.jump - dt); p.rest = Math.max(0, p.rest - dt);
     p.fast = (playing || learning) && p.stun <= 0 && !!(p.hero > .22 || p.touchFast || p.keyFast); p.boost += ((p.fast ? 1 : 0) - p.boost) * Math.min(1, dt * 6); p.off += W.speed * (FAST - 1) * p.boost * dt;
     if (learning) learnStep(p, dt);
-    const bump = () => { p.stun = 1.3; p.hits++; const lost = p.score > 0; if (lost) p.score--; pop(p.i, px() + 40, p.y - 120, lost ? 'Ouch! -1' : 'Ouch!', '#ffb3b3'); burst(p.i, px() + 60, p.y, ['#ccd4f0', '#a5aed6', '#fff']); sfx('hit'); };
+    const bump = () => { p.stun = 1.3; p.hits++; const lost = p.score > 0; if (lost) p.score--; pop(p.i, px() + 40, p.y - 120, T(lost ? 'Ouch! -1' : 'Ouch!'), '#ffb3b3'); burst(p.i, px() + 60, p.y, ['#ccd4f0', '#a5aed6', '#fff']); sfx('hit'); };
     if (playing && p.stun <= 0 && p.jump <= 0) for (const h of W.houses) if (h.chim && Math.abs(mouthX(h, p) - px()) < 45 && p.y + 45 > mouthY(h)) { bump(); break; }
     if (playing && p.stun <= 0) for (const c of W.clouds) {
       if (c.hit[p.i]) continue; const X = c.x - distOf(p), Y = cloudY(c);
       const hitAt = (ox, oy, r) => ((px(p.i) + ox - X) / (88 * c.s + r)) ** 2 + ((p.y + oy - Y) / (44 * c.s + r)) ** 2 < 1;
       if (hitAt(-10, -8, 42) || hitAt(130, 0, 32)) {
-        c.hit[p.i] = true; if (p.jump > 0) { pop(p.i, px() + 60, p.y - 170, 'Nice jump!', '#7dffae'); continue; } bump(); break; // a cloud met in mid-jump is cleared for good
+        c.hit[p.i] = true; if (p.jump > 0) { pop(p.i, px() + 60, p.y - 170, T('Nice jump!'), '#7dffae'); continue; } bump(); break; // a cloud met in mid-jump is cleared for good
       }
     }
   }
@@ -169,7 +185,7 @@ function step(dt) {
     if (q === 1) {
       g.done = true;
       if (g.h) { P[g.i].score++; pop(g.i, ex, ey - 50, '+1', '#ffd257'); burst(g.i, ex, ey, ['#ffd257', COLORS[g.i], '#fff']); sfx('score'); }
-      else { pop(g.i, ex, ey - 20, 'Missed', '#dbe6ff'); burst(g.i, ex, ey, ['#fff', '#dbe6ff']); }
+      else { pop(g.i, ex, ey - 20, T('Missed'), '#dbe6ff'); burst(g.i, ex, ey, ['#fff', '#dbe6ff']); }
     }
   }
   W.gifts = W.gifts.filter(g => !g.done);
@@ -222,15 +238,15 @@ function pane(who) {
     if (h.chim) for (const p of who) if (!h.got[p.i]) {
       const near = (S.mode === 'play' || (S.mode === 'learn' && p.step === 2)) && target(p) === h, m = mouthX(h, who[0]), s = near ? 1.45 : 1, y = mouthY(h) - 34 + Math.sin(W.t * 7) * 6;
       cx.save(); cx.translate(m, y); cx.scale(s, s); path(cx, 'M-9 -30H9V-10H20L0 12L-20 -10H-9Z', near ? '#ffd257' : COLORS[p.i], '#fff', 4); cx.restore();
-      if (near) label(cx, S.touch ? 'Tap!' : 'Clap!', m, y - 64, 38, '#ffd257');
+      if (near) label(cx, T(S.touch ? 'Tap!' : 'Clap!'), m, y - 64, 38, '#ffd257');
     }
   }
-  for (const f of W.fx) if (f.i === only) f.text ? label(cx, f.text, f.x, f.y, f.text.startsWith('Level') ? 90 : 46, f.col) : ell(cx, f.x, f.y, f.r, f.r, f.col);
+  for (const f of W.fx) if (f.i === only) f.text ? label(cx, f.text, f.x, f.y, f.big ? 90 : 46, f.col) : ell(cx, f.x, f.y, f.r, f.r, f.col);
   if (S.mode === 'play') for (const p of who) {
-    if (p.fast) label(cx, 'Fast!', px() - 20, p.y - hop(p) + 138, 34, '#ffd257');
-    else if (level() < 3 && p.jump <= 0 && p.rest <= 0 && p.stun <= 0 && danger(p)) label(cx, 'Jump!', px() + 215, p.y - 95, 46, '#ff8d7a');
+    if (p.fast) label(cx, T('Fast!'), px() - 20, p.y - hop(p) + 138, 34, '#ffd257');
+    else if (level() < 3 && p.jump <= 0 && p.rest <= 0 && p.stun <= 0 && danger(p)) label(cx, T('Jump!'), px() + 215, p.y - 95, 46, '#ff8d7a');
   }
-  if (S.touch && ['play', 'learn'].includes(S.mode)) for (const b of BUTTONS) { const on = b.id === 'fast' ? who[0].fast : who[0].jump > 0; ell(cx, b.x, b.y, b.r, b.r, on ? '#ffd257' : '#0d1f49d0'); label(cx, b.text, b.x, b.y, 30, '#fff'); }
+  if (S.touch && ['play', 'learn'].includes(S.mode)) for (const b of BUTTONS) { const on = b.id === 'fast' ? who[0].fast : who[0].jump > 0; ell(cx, b.x, b.y, b.r, b.r, on ? '#ffd257' : '#0d1f49d0'); label(cx, T(b.text), b.x, b.y, 30, '#fff'); }
   if (S.mode === 'learn') lesson(who[0]);
 }
 function hud(two) {
@@ -238,10 +254,10 @@ function hud(two) {
   P.forEach((p, i) => {
     const x = two ? (i ? V.full - 24 - w : V.w - 100 - w) : V.full - 24 - w; rr(cx, x, y - 36, w, 76, 24, COLORS[i]);
     cx.drawImage(headOf(i), x + 2, y - 52, 115, 100); label(cx, String(p.score), x + w - 48, y + 4, 58, '#fff', 'center', DARK[i]);
-    if (camOn() && performance.now() - p.seen > 1500 && S.mode !== 'count') label(cx, 'Step into view', x + w / 2, y + 62, 26, '#ffd257');
+    if (camOn() && performance.now() - p.seen > 1500 && S.mode !== 'count') label(cx, T('Step into view'), x + w / 2, y + 62, 26, '#ffd257');
   });
-  if (S.mode !== 'learn') { label(cx, String(secs), mid, y, secs <= 5 ? 88 : 70, secs <= 10 ? '#ff8d7a' : '#fff'); label(cx, 'Level ' + (W.stage + 1), mid, y + 56, 28, '#ffd257'); }
-  if (S.mode === 'count') label(cx, W.count > 0 ? String(W.count) : 'Go!', V.full / 2, 360, 220, '#ffd257');
+  if (S.mode !== 'learn') { label(cx, String(secs), mid, y, secs <= 5 ? 88 : 70, secs <= 10 ? '#ff8d7a' : '#fff'); label(cx, T('Level {n}', W.stage + 1), mid, y + 56, 28, '#ffd257'); }
+  if (S.mode === 'count') label(cx, W.count > 0 ? String(W.count) : T('Go!'), V.full / 2, 360, 220, '#ffd257');
   if (camOn()) { const w = 190, h = 142, x = two ? V.w - w / 2 : 14; cx.save(); rr(cx, x, 720 - h - 14, w, h, 14); cx.clip(); drawMirror(cx, x, 720 - h - 14, w, h, .5); cx.restore(); }
 }
 
@@ -251,7 +267,7 @@ function figure(c, x, y, s, step, t, touch, col = COLORS[0]) { // a little perso
   c.save(); c.translate(x, y); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round'; const q = (1 - Math.cos(t * 3)) / 2, up = step === 0 ? q : 1 - q;
   if (touch) {
     rr(c, -75, -48, 150, 96, 14, '#0b1a45'); rr(c, -66, -40, 132, 80, 8, '#3a6ab5'); const press = step >= 2, bx = step === 3 ? -44 : step === 4 ? -12 : 0;
-    if (step > 2) { ell(c, bx, 14, 17, 17, '#ffd257'); c.font = '900 11px Nunito,sans-serif'; c.fillStyle = '#142a5c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(step === 3 ? 'Jump' : 'Fast', bx, 5); }
+    if (step > 2) { ell(c, bx, 14, 17, 17, '#ffd257'); c.font = `900 11px ${BODY}`; c.fillStyle = '#142a5c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(T(step === 3 ? 'Jump' : 'Fast'), bx, 5); }
     const fy = press ? (step > 2 ? 22 : 12) - q * 10 : 24 - up * 42; if (step === 2 && q < .3) { c.strokeStyle = '#ffd257'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.stroke(); }
     path(c, `M${bx} ${fy}V${fy + 48}`, null, '#f3c39d', 22); ell(c, bx, fy - 3, 7, 6, '#ffe3cd');
   } else {
@@ -271,10 +287,10 @@ function figure(c, x, y, s, step, t, touch, col = COLORS[0]) { // a little perso
 }
 function lesson(p) {
   const w = clamp(V.w - 345, 340, 500), h = 216, x = V.w - w - 20, y = V.top + (V.w > 900 ? 120 : 130), done = p.step > END;
-  rr(cx, x, y, w, h, 26, '#fff8ec'); if (done) { label(cx, 'Well done!', x + w / 2, y + 70, 56, '#22a45d', 'center', '#fff'); label(cx, S.n === 2 && P.some(q => q.step <= END) ? 'Wait for your friend' : 'Jump over clouds and tall chimneys', x + w / 2, y + 130, w > 460 ? 25 : 18, '#142a5c', 'center', '#fff8ec'); return; }
-  const [head, body, tap] = LESSONS[p.step], tx = x + 170; figure(cx, x + 88, y + 98, .95, p.step, W.t, S.touch, COLORS[p.i]);
-  label(cx, head, tx, y + 48, 42, COLORS[0], 'left', '#fff8ec'); cx.font = '900 27px Nunito,sans-serif'; cx.fillStyle = '#142a5c'; cx.textAlign = 'left';
-  let line = '', ly = y + 92; for (const word of (S.touch ? tap : body).split(' ')) { if (cx.measureText(line + word).width > w - 190) { cx.fillText(line, tx, ly); line = ''; ly += 32; } line += word + ' '; } cx.fillText(line, tx, ly);
+  rr(cx, x, y, w, h, 26, '#fff8ec'); if (done) { label(cx, T('Well done!'), x + w / 2, y + 70, 56, '#22a45d', 'center', '#fff'); label(cx, T(S.n === 2 && P.some(q => q.step <= END) ? 'Wait for your friend' : 'Jump over clouds and tall chimneys'), x + w / 2, y + 130, w > 460 ? 25 : 18, '#142a5c', 'center', '#fff8ec'); return; }
+  const [head, body, tap] = LESSONS[p.step].map(k => T(k)), tx = x + 170; figure(cx, x + 88, y + 98, .95, p.step, W.t, S.touch, COLORS[p.i]);
+  label(cx, head, tx, y + 48, 42, COLORS[0], 'left', '#fff8ec'); cx.font = `900 27px ${BODY}`; cx.fillStyle = '#142a5c'; cx.textAlign = 'left';
+  let line = '', ly = y + 92; for (const word of (S.touch ? tap : body).match(/[\u2e80-\uffef][，。」！]*|[^\s\u2e80-\uffef]+\s*/g)) { if (cx.measureText((line + word).trimEnd()).width > w - 190) { cx.fillText(line, tx, ly); line = ''; ly += 32; } line += word; } cx.fillText(line, tx, ly);
   for (let k = 0; k <= END; k++) ell(cx, tx + 10 + k * 28, y + h - 22, 8, 8, k < p.step ? '#22a45d' : k === p.step ? '#ffb52e' : '#cfd8ea');
 }
 function learnStep(p, dt) {
@@ -354,7 +370,7 @@ function drawMirror(c, x, y, w, h, k = 1) {
     const at = n => [ox + (1 - q.l[n].x) * vw, oy + q.l[n].y * vh]; c.strokeStyle = COLORS[q.who]; c.lineWidth = 9 * k; c.lineCap = 'round';
     for (const [a, b] of BONES) { c.beginPath(); c.moveTo(...at(a)); c.lineTo(...at(b)); c.stroke(); }
     for (const n of [15, 16]) ell(c, ...at(n), 12 * k, 12 * k, '#ffd257');
-    if (k === 1) { const ok = P[q.who]?.ok, ly = Math.max(26, at(0)[1] - 84); label(c, 'Player ' + (q.who + 1), at(0)[0], ly, 36, '#fff', 'center', DARK[q.who]); label(c, ok ? 'Ready!' : 'Raise a hand', at(0)[0], ly + 36, 26, ok ? '#7dffae' : '#ffd257'); }
+    if (k === 1) { const ok = P[q.who]?.ok, ly = Math.max(26, at(0)[1] - 84); label(c, T('Player {n}', q.who + 1), at(0)[0], ly, 36, '#fff', 'center', DARK[q.who]); label(c, T(ok ? 'Ready!' : 'Raise a hand'), at(0)[0], ly + 36, 26, ok ? '#7dffae' : '#ffd257'); }
   }
 }
 
@@ -371,8 +387,8 @@ function handsReady(dt) {
   if (!P.every(p => p.ok)) return false; hold += dt; return hold > 1.4;
 }
 const readyText = () => {
-  if (people.length < S.n && !P.every(p => p.ok)) return S.n === 2 ? `I can see ${people.length} of 2 players. Stand side by side and step back a little.` : 'I cannot see you yet. Step back a little.';
-  const wait = P.filter(p => !p.ok); return !wait.length ? 'Everyone is ready. Here we go!' : wait.length < S.n ? `Player ${wait[0].i + 1}, raise your hand when you are ready.` : S.n === 2 ? 'Ready? Each player, raise one hand.' : 'Ready? Raise one hand.';
+  if (people.length < S.n && !P.every(p => p.ok)) return S.n === 2 ? T('I can see {n} of 2 players. Stand side by side and step back a little.', people.length) : T('I cannot see you yet. Step back a little.');
+  const wait = P.filter(p => !p.ok); return !wait.length ? T('Everyone is ready. Here we go!') : wait.length < S.n ? T('Player {n}, raise your hand when you are ready.', wait[0].i + 1) : T(S.n === 2 ? 'Ready? Each player, raise one hand.' : 'Ready? Raise one hand.');
 };
 
 /* ---------- photo screen ---------- */
@@ -403,13 +419,13 @@ function faceMap(c) { // line up the real eyes and mouth with the hat and beard
   } catch (e) { console.warn(e); return null; }
 }
 async function useShot(c) {
-  snap = c; if (!faceDet && loading) { $('photoP').textContent = 'Turning you into Santa…'; await Promise.race([loading.catch(() => {}), new Promise(r => setTimeout(r, 12000))]); }
+  snap = c; if (!faceDet && loading) { $('photoP').textContent = T('Turning you into Santa…'); await Promise.race([loading.catch(() => {}), new Promise(r => setTimeout(r, 12000))]); }
   if (S.mode !== 'photo') return;
-  trial = makeHead(S.photoOf, c, faceMap(c) || guideMap()); $('takeRow').hidden = true; $('keepRow').hidden = false; $('photoP').textContent = 'Ho ho ho! Look at you.'; sfx('score');
+  trial = makeHead(S.photoOf, c, faceMap(c) || guideMap()); $('takeRow').hidden = true; $('keepRow').hidden = false; $('photoP').textContent = T('Ho ho ho! Look at you.'); sfx('score');
 }
 function openPhoto(i) {
-  S.photoOf = i; trial = null; counting = 0; show('photo'); $('photoT').textContent = `Player ${i + 1}, smile!`; $('takeRow').hidden = false; $('keepRow').hidden = true; $('take').hidden = !camOn(); $('take').disabled = false;
-  $('photoP').textContent = camOn() ? 'Hold the phone close. Fit your face between the hat and the beard.' : 'Choose a clear photo of your face, or skip to be the classic Santa.';
+  S.photoOf = i; trial = null; counting = 0; show('photo'); $('photoT').textContent = T('Player {n}, smile!', i + 1); $('takeRow').hidden = false; $('keepRow').hidden = true; $('take').hidden = !camOn(); $('take').disabled = false;
+  $('photoP').textContent = T(camOn() ? 'Hold the phone close. Fit your face between the hat and the beard.' : 'Choose a clear photo of your face, or skip to be the classic Santa.');
 }
 function nextPhoto() { if (S.photoOf + 1 < S.n) openPhoto(S.photoOf + 1); else S.touch ? begin() : openReady(); }
 $('take').onclick = async () => {
@@ -419,7 +435,7 @@ $('take').onclick = async () => {
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; loadMotion().catch(() => {});
   const img = new Image(); img.onload = () => { useShot(square(img, img.naturalWidth, img.naturalHeight, false)); URL.revokeObjectURL(img.src); };
-  img.onerror = () => { $('photoP').textContent = 'That photo could not be opened. Please try another one.'; }; img.src = URL.createObjectURL(f);
+  img.onerror = () => { $('photoP').textContent = T('That photo could not be opened. Please try another one.'); }; img.src = URL.createObjectURL(f);
 };
 $('keep').onclick = () => { S.faces[S.photoOf] = trial; nextPhoto(); };
 $('again').onclick = () => openPhoto(S.photoOf);
@@ -430,7 +446,7 @@ function show(m) { S.mode = m; for (const id of ['home', 'photo', 'ready', 'resu
 function openReady() {
   P = [newPlayer(0), newPlayer(1)].slice(0, S.n); show('ready'); $('sideTip').hidden = S.n === 1; $('startNow').disabled = false;
   if (pose) bar(100);
-  loadMotion().catch(() => { if (S.mode === 'ready') $('readyMsg').textContent = 'The motion camera could not load. Press Start now to play by touch.'; });
+  loadMotion().catch(() => { if (S.mode === 'ready') $('readyMsg').textContent = T('The motion camera could not load. Press Start now to play by touch.'); });
 }
 let run = 0;
 async function countdown() {
@@ -440,17 +456,17 @@ async function countdown() {
 }
 function finish() {
   music(false); sfx('end'); const [a, b] = P; let best = 0; try { best = +localStorage.getItem('sleigh-best-' + S.len + '-' + S.diff) || 0; } catch {}
-  const top = Math.max(...P.map(p => p.score)); $('resT').textContent = !b ? `${a.score} gifts delivered!` : a.score === b.score ? 'It is a tie!' : `Player ${a.score > b.score ? 1 : 2} wins!`;
+  const top = Math.max(...P.map(p => p.score)); $('resT').textContent = !b ? T('{n} gifts delivered!', a.score) : a.score === b.score ? T('It is a tie!') : T('Player {n} wins!', a.score > b.score ? 1 : 2);
   $('podium').replaceChildren(...P.map(p => { const d = document.createElement('div'), n = document.createElement('b'), s = headOf(p.i), c = mk(HEAD_W, HEAD_H); c.getContext('2d').drawImage(s, 0, 0); n.textContent = p.score; d.append(c, n); return d; }));
-  $('resP').textContent = (top > best ? 'New best score! ' : best ? `Best score: ${best}. ` : '') + (camOn() ? 'Raise a hand to play again.' : ''); if (top > best) try { localStorage.setItem('sleigh-best-' + S.len + '-' + S.diff, top); } catch {}
+  $('resP').textContent = (top > best ? T('New best score! ') : best ? T('Best score: {n}. ', best) : '') + (camOn() ? T('Raise a hand to play again.') : ''); if (top > best) try { localStorage.setItem('sleigh-best-' + S.len + '-' + S.diff, top); } catch {}
   W.clouds = []; W.gifts = []; W.fx = []; W.nextCloud = 1e9; show('results'); hold = -2.5; S.lock?.release?.().catch?.(() => {});
 }
 function goHome() { run++; music(false); closeCam(); show('home'); resetWorld(true); $('msg').textContent = ''; }
 for (const [id, key] of [['pickN', 'n'], ['pickT', 'len'], ['pickD', 'diff']]) $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; S[key] = +b.dataset.v; for (const q of $(id).children) q.setAttribute('aria-pressed', q === b); };
 $('go').onclick = async () => {
-  audio(); S.touch = false; $('go').disabled = true; $('msg').textContent = 'Please tap Allow when asked for the camera.';
+  audio(); S.touch = false; $('go').disabled = true; $('msg').textContent = T('Please tap Allow when asked for the camera.');
   try { await openCam(); $('msg').textContent = ''; S.faces = [null, null]; loadMotion().catch(() => {}); openPhoto(0); }
-  catch (e) { console.warn(e); $('msg').textContent = e.name === 'NotAllowedError' ? 'The camera is blocked here. Open this page in Safari or Chrome, tap Allow, then press Play again. Or play by touch.' : 'No camera was found. You can still play by touch.'; }
+  catch (e) { console.warn(e); $('msg').textContent = T(e.name === 'NotAllowedError' ? 'The camera is blocked here. Open this page in Safari or Chrome, tap Allow, then press Play again. Or play by touch.' : 'No camera was found. You can still play by touch.'); }
   $('go').disabled = false;
 };
 $('goTouch').onclick = () => { audio(); S.touch = true; closeCam(); S.faces = [null, null]; openPhoto(0); };
@@ -458,7 +474,10 @@ $('startNow').onclick = () => { if (!pose) S.touch = true; begin(); };
 $('back1').onclick = goHome; $('quit').onclick = goHome; $('newFaces').onclick = goHome; $('replay').onclick = () => countdown();
 $('skipLearn').onclick = () => countdown(); $('help').onclick = () => { $('helpBox').hidden = false; }; $('helpClose').onclick = () => { $('helpBox').hidden = true; };
 $('newFaces').addEventListener('click', () => { S.learned = false; });
-$('mute').onclick = () => { S.muted = !S.muted; $('mute').textContent = S.muted ? 'Sound on' : 'Sound off'; if (master) master.gain.value = S.muted ? 0 : .5; };
+$('mute').onclick = () => { S.muted = !S.muted; $('mute').textContent = T(S.muted ? 'Sound on' : 'Sound off'); if (master) master.gain.value = S.muted ? 0 : .5; };
+
+$('pickL').onclick = e => { const b = e.target.closest('button'); if (b) setLang(b.dataset.v); };
+setLang(lang);
 
 /* ---------- touch and keyboard ---------- */
 const fingers = new Map();
@@ -510,7 +529,7 @@ addEventListener('resize', resize); resize(); resetWorld(true); requestAnimation
 
 /* ---------- offline: on its own web address the game saves itself to the phone ---------- */
 if (window.top === window && 'serviceWorker' in navigator) {
-  const el = $('offline'), app1 = matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches || navigator.standalone; el.hidden = false; el.textContent = 'Saving the game to this phone…';
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { el.textContent = app1 ? 'Ready to play without internet.' : 'Saved! Now tap Share or the menu, then Add to Home Screen. It will play without internet.'; })
+  const el = $('offline'), app1 = matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches || navigator.standalone; el.hidden = false; const say = k => { offlineKey = k; el.textContent = T(k); }; say('Saving the game to this phone…');
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { say(app1 ? 'Ready to play without internet.' : 'Saved! Now tap Share or the menu, then Add to Home Screen. It will play without internet.'); })
     .catch(e => { console.warn(e); el.hidden = true; });
 }

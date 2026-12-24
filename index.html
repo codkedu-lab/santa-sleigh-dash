@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Santa sleigh dash</title>
-<meta name="claude:search" content="A Christmas motion game for one or two players, made for a phone mirrored to a TV. Players take a selfie, become Santa in a sleigh, raise their arms to fly over a snowy night village drawn in a soft 3D storybook style, dodge grumpy clouds and tall chimneys over three levels and clap to drop gifts into chimneys, jump over obstacles, strike a superman pose to go faster before time runs out. Two players race side by side on a split screen. Also plays by touch or keyboard. Similar to a body-controlled endless runner or a Kinect party game.">
+<meta name="claude:search" content="A Christmas motion game for one or two players, made for a phone mirrored to a TV. Players take a selfie, become Santa in a sleigh, raise their arms to fly over a snowy night village drawn in a soft 3D storybook style, dodge grumpy clouds and tall chimneys over three levels and clap to drop gifts into chimneys, jump over obstacles, strike a superman pose to go faster before time runs out. Two players race side by side on a split screen. Also plays by touch or keyboard. In English and Traditional Chinese. Similar to a body-controlled endless runner or a Kinect party game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-title" content="Santa dash">
 <style>
 @font-face{font-family:"Lilita One";src:url(fonts/lilita.woff2)}@font-face{font-family:Pacifico;src:url(fonts/pacifico.woff2)}@font-face{font-family:Nunito;font-weight:200 1000;src:url(fonts/nunito.woff2)}
+html:lang(zh-Hant) body{font-family:Nunito,"PingFang TC","PingFang HK","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif}
+html:lang(zh-Hant) :is(button,.btn,h1,h2,.moves b),#pickL [lang=zh-Hant]{font-family:"PingFang TC","PingFang HK","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif!important;font-weight:900!important}
 #offline{background:#0d1f49;border-radius:12px;padding:6px 12px;width:fit-content}#home #offline{font-size:14px;margin:0}
 #helpBox h2{display:flex;justify-content:space-between;align-items:center}
 :root{color-scheme:dark;--red:#d8262f;--green:#1f9d55;--snow:#fff8ec;--gold:#ffd257;--night:#142a5c}
@@ -36,7 +38,7 @@ button:disabled{opacity:.55}
 .pick{display:inline-flex;background:#0d1f49;border-radius:16px;padding:4px}
 .pick button{background:none;box-shadow:none;transform:none;font-size:18px;min-height:46px;padding:8px 16px;border-radius:12px;color:#cfdcff}
 .pick button[aria-pressed=true]{background:var(--snow);color:#142a5c}
-#home>div{max-width:480px}#logo{display:block;height:clamp(52px,17cqmin,110px);margin:0 0 4px -4px}#home h1{font:400 clamp(34px,10cqmin,66px)/1.25 Pacifico,"Lilita One",cursive;margin:0 0 4px;text-shadow:0 3px 6px #0b1a3e}
+#home>.menu{max-width:480px}#pickL{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(20px,env(safe-area-inset-right))}#logo{display:block;height:clamp(52px,17cqmin,110px);margin:0 0 4px -4px}#home h1{font:400 clamp(34px,10cqmin,66px)/1.25 Pacifico,"Lilita One",cursive;margin:0 0 4px;text-shadow:0 3px 6px #0b1a3e}
 details{max-width:46ch;background:#0d1f49;border-radius:14px;padding:4px 16px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:17px}
 details ul{margin:0 0 12px;padding-left:20px}
@@ -71,7 +73,7 @@ li{margin-bottom:5px}
 <canvas id="game" aria-label="Game view"></canvas>
 <video id="cam" playsinline muted autoplay></video>
 
-<section class="screen home-bottom" id="home"><div>
+<section class="screen home-bottom" id="home"><div class="pick" id="pickL" role="group" aria-label="Language / 語言"><button data-v="en" lang="en" aria-pressed="true">English</button><button data-v="zh" lang="zh-Hant" aria-pressed="false">繁體中文</button></div><div class="menu">
   <img id="logo" src="art/logo.webp" alt="WizeFloor: move, play, educate">
   <h1>Merry Christmas</h1>
   <p>Fly with your arms, clap to drop gifts, jump over clouds!</p>
