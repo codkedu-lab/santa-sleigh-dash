@@ -95,7 +95,7 @@ function paintSky() {
 const FLOOR = 720, HIGH = 165, LOW = 395, LANES = [165, 280, 395];
 const W = { t: 0, dist: 0, speed: 260, left: 60, houses: [], clouds: [], gifts: [], fx: [], nextHouse: 0, nextCloud: 0, count: 0, lastTick: 99, stage: 0 };
 let P = [];
-function newPlayer(i) { return { i, y: 300, aim: 300, tilt: 0, step: 0, score: 0, hits: 0, stun: 0, cool: 0, seen: 0, hintLost: 0 }; }
+function newPlayer(i) { return { i, y: 300, aim: 300, tilt: 0, off: 0, jump: 0, rest: 0, fast: false, boost: 0, step: 0, score: 0, hits: 0, stun: 0, cool: 0, seen: 0, hintLost: 0 }; }
 const px = () => split() ? 135 : V.w * .17;
 const level = () => S.diff + W.stage; // 0 is gentle, 4 is wild
 function resetWorld(attract) {
@@ -104,13 +104,13 @@ function resetWorld(attract) {
   P = [newPlayer(0), newPlayer(1)].slice(0, attract ? 1 : S.n);
 }
 function spawn() {
-  const L = level(), playing = S.mode === 'play';
-  while (W.nextHouse < W.dist + V.w + 900) {
+  const L = level(), playing = S.mode === 'play', ahead = W.dist + Math.max(...P.map(p => p.off)), behind = W.dist + Math.min(...P.map(p => p.off));
+  while (W.nextHouse < ahead + V.w + 900) {
     const chim = W.chain % 2 === 1; W.chain++;
     W.houses.push({ x: W.nextHouse, chim, up: chim && playing ? rand(0, 55 + 20 * L) : 0, v: (Math.random() * 2) | 0, flip: Math.random() < .5, deco: ['snowman', 'pine0', 'pine2', ''][(Math.random() * 4) | 0], got: [false, false] });
     W.nextHouse += rand(330, 400 + 25 * L);
   }
-  while (playing && W.nextCloud < W.dist + V.w + 300) {
+  while (playing && W.nextCloud < ahead + V.w + 300) {
     const tall = W.houses.find(h => h.chim && h.up > 50 && Math.abs(h.x + mouthAt(h) - W.nextCloud) < 270); // always leave a way through
     if (tall) W.nextCloud = tall.x + mouthAt(tall) + 275;
     const pair = L >= 2 && Math.random() < .2 + .07 * L, sway = !pair && L >= 1 && Math.random() < .25 + .15 * L ? rand(30, 35 + 14 * L) : 8;
@@ -118,19 +118,21 @@ function spawn() {
     if (pair) { add(150, .85); add(405, .85); } else add(rand(150 + sway / 2, 405 - sway / 2), rand(.75, .95 + .08 * L));
     W.nextCloud += rand(760, 960) - 70 * L;
   }
-  W.houses = W.houses.filter(h => h.x > W.dist - 400); W.clouds = W.clouds.filter(c => c.x > W.dist - 300);
+  W.houses = W.houses.filter(h => h.x > behind - 400); W.clouds = W.clouds.filter(c => c.x > behind - 300);
 }
 const cloudY = c => c.y + Math.sin(W.t * 1.5 + c.ph) * c.sway;
-const mouthAt = h => h.flip ? HOUSE - MOUTH[h.v] : MOUTH[h.v], mouthX = h => h.x + mouthAt(h) - W.dist, MOUTH_Y = FLOOR - 32 - HOUSE + 34, mouthY = h => MOUTH_Y - h.up;
+const distOf = p => W.dist + p.off, hop = p => p.jump > 0 ? Math.sin((1 - p.jump / JUMP) * Math.PI) * 120 : 0, JUMP = .95, FAST = 1.7;
+const mouthAt = h => h.flip ? HOUSE - MOUTH[h.v] : MOUTH[h.v], mouthX = (h, p) => h.x + mouthAt(h) - distOf(p), MOUTH_Y = FLOOR - 32 - HOUSE + 34, mouthY = h => MOUTH_Y - h.up;
 function target(p) { // the chimney a gift would go to right now
   const x = px(p.i);
-  return W.houses.find(h => h.chim && !h.got[p.i] && mouthX(h) > x - 60 && mouthX(h) < x + 330 - 35 * (S.mode === 'play' ? level() : 0));
+  return W.houses.find(h => h.chim && !h.got[p.i] && mouthX(h, p) > x - 60 && mouthX(h, p) < x + 330 - 35 * (S.mode === 'play' ? level() : 0));
 }
 function drop(i) {
   const p = P[i]; if (!['play', 'learn'].includes(S.mode) || !p || p.stun > 0 || p.cool > 0) return;
   p.cool = .45; const h = target(p); if (h) h.got[i] = true;
-  W.gifts.push({ i, x0: px(i) - 10, y0: p.y + 50, t: 0, dur: .4 + Math.max(0, (h ? mouthY(h) : MOUTH_Y) - p.y) / 1000, h, x: 0, y: 0 }); sfx('drop');
+  W.gifts.push({ i, x0: px(i) - 10, y0: p.y - hop(p) + 50, t: 0, dur: .4 + Math.max(0, (h ? mouthY(h) : MOUTH_Y) - p.y) / 1000, h, x: 0, y: 0 }); sfx('drop');
 }
+function leap(i) { const p = P[i]; if (!['play', 'learn'].includes(S.mode) || !p || p.jump > 0 || p.rest > 0) return; p.jump = JUMP; p.rest = 1.9; p.leaps = (p.leaps || 0) + 1; sfx('jump'); }
 function pop(i, x, y, text, col) { W.fx.push({ i, x, y, text, col, t: 0 }); }
 function burst(i, x, y, cols) { for (let k = 0; k < 14; k++) W.fx.push({ i, x, y, vx: rand(-190, 190), vy: rand(-330, -60), col: cols[k % cols.length], t: 0, r: rand(4, 9) }); }
 
@@ -148,19 +150,21 @@ function step(dt) {
     const old = p.y; p.y += (p.aim - p.y) * (1 - Math.exp(-dt * (p.stun > 0 ? 3 : 9)));
     p.tilt += (clamp((p.y - old) / dt / 1500, -.28, .28) - p.tilt) * Math.min(1, dt * 8);
     p.stun = Math.max(0, p.stun - dt); p.cool = Math.max(0, p.cool - dt);
+    p.jump = Math.max(0, p.jump - dt); p.rest = Math.max(0, p.rest - dt);
+    p.fast = (playing || learning) && p.stun <= 0 && !!(p.hero > .22 || p.touchFast || p.keyFast); p.boost += ((p.fast ? 1 : 0) - p.boost) * Math.min(1, dt * 6); p.off += W.speed * (FAST - 1) * p.boost * dt;
     if (learning) learnStep(p, dt);
     const bump = () => { p.stun = 1.3; p.hits++; const lost = p.score > 0; if (lost) p.score--; pop(p.i, px() + 40, p.y - 120, lost ? 'Ouch! -1' : 'Ouch!', '#ffb3b3'); burst(p.i, px() + 60, p.y, ['#ccd4f0', '#a5aed6', '#fff']); sfx('hit'); };
-    if (playing && p.stun <= 0) for (const h of W.houses) if (h.chim && Math.abs(mouthX(h) - px()) < 45 && p.y + 45 > mouthY(h)) { bump(); break; }
+    if (playing && p.stun <= 0 && p.jump <= 0) for (const h of W.houses) if (h.chim && Math.abs(mouthX(h, p) - px()) < 45 && p.y + 45 > mouthY(h)) { bump(); break; }
     if (playing && p.stun <= 0) for (const c of W.clouds) {
-      if (c.hit[p.i]) continue; const X = c.x - W.dist, Y = cloudY(c);
+      if (c.hit[p.i]) continue; const X = c.x - distOf(p), Y = cloudY(c);
       const hitAt = (ox, oy, r) => ((px(p.i) + ox - X) / (88 * c.s + r)) ** 2 + ((p.y + oy - Y) / (44 * c.s + r)) ** 2 < 1;
       if (hitAt(-10, -8, 42) || hitAt(130, 0, 32)) {
-        c.hit[p.i] = true; bump(); break;
+        c.hit[p.i] = true; if (p.jump > 0) { pop(p.i, px() + 60, p.y - 170, 'Nice jump!', '#7dffae'); continue; } bump(); break; // a cloud met in mid-jump is cleared for good
       }
     }
   }
   for (const g of W.gifts) {
-    g.t += dt; const q = Math.min(1, g.t / g.dur), ex = g.h ? mouthX(g.h) : g.x0 - 60, ey = g.h ? mouthY(g.h) : FLOOR - 90;
+    g.t += dt; const q = Math.min(1, g.t / g.dur), ex = g.h ? mouthX(g.h, P[g.i]) : g.x0 - 60, ey = g.h ? mouthY(g.h) : FLOOR - 90;
     g.x = g.x0 + (ex - g.x0) * q; g.y = g.y0 + (ey - g.y0) * q * q;
     if (q === 1) {
       g.done = true;
@@ -176,7 +180,7 @@ function step(dt) {
     if (W.left <= 0) finish();
   }
 }
-function layer(img, y, speed) { let x = -((W.dist * speed) % TILE); while (x < V.w) { cx.drawImage(img, x, y); x += TILE; } }
+function layer(img, y, speed, dist) { let x = -((dist * speed) % TILE); while (x < V.w) { cx.drawImage(img, x, y); x += TILE; } }
 
 function draw() {
   const two = split(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(sky, 0, 0);
@@ -189,33 +193,44 @@ function draw() {
   if (two) { cx.fillStyle = '#fff'; cx.fillRect(V.w - 6, V.top, 12, 720 - V.top); cx.fillStyle = COLORS[0]; for (let y = V.top; y < 720; y += 48) { cx.beginPath(); cx.moveTo(V.w - 6, y + 12); cx.lineTo(V.w + 6, y); cx.lineTo(V.w + 6, y + 24); cx.lineTo(V.w - 6, y + 36); cx.fill(); } }
   if (['play', 'count', 'learn'].includes(S.mode)) hud(two);
 }
+const BUTTONS = [{ id: 'jump', text: 'Jump', x: 72, y: 640, r: 56 }, { id: 'fast', text: 'Fast', x: 200, y: 640, r: 56 }]; // touch play only
+function danger(p) { // about to hit something at this height
+  const x = px(); return W.clouds.some(c => { const d = c.x - distOf(p) - x; return !c.hit[p.i] && d > 235 && d < 500 && Math.abs(cloudY(c) - p.y) < 44 * c.s + 42; }) || W.houses.some(h => { const d = mouthX(h, p) - x; return h.chim && d > 40 && d < 210 && p.y + 45 > mouthY(h); });
+}
 function pane(who) {
-  layer(farHills, 330, .08); layer(nearHills, 390, .22);
+  const dist = distOf(who[0]); layer(farHills, 330, .08, dist); layer(nearHills, 390, .22, dist);
   const ground = FLOOR - 32, only = who[0].i; cx.fillStyle = '#a9bfe8'; cx.fillRect(0, ground - 40, V.w, 90);
   for (const h of W.houses) {
-    const x = h.x - W.dist, d = ART[h.deco]; if (x > V.w + 100) continue;
+    const x = h.x - dist, d = ART[h.deco]; if (x > V.w + 100) continue;
     if (d) { const dh = h.deco === 'snowman' ? 130 : 190, dw = dh * d.width / d.height; cx.drawImage(d, x + HOUSE + 25 - dw / 2, ground - dh + 6, dw, dh); }
-    if (h.chim) { const c = ART.chimney, w = c.width * CHIM; cx.drawImage(c, mouthX(h) - w / 2, mouthY(h) - 14, w, Math.min(c.height * CHIM, ground - mouthY(h))); }
+    if (h.chim) { const c = ART.chimney, w = c.width * CHIM; cx.drawImage(c, mouthX(h, who[0]) - w / 2, mouthY(h) - 14, w, Math.min(c.height * CHIM, ground - mouthY(h))); }
     cx.save(); cx.translate(x + (h.flip ? HOUSE : 0), ground - HOUSE); if (h.flip) cx.scale(-1, 1); cx.drawImage(ART['house' + (h.v ? 2 : 3)], 0, 0, HOUSE, HOUSE); cx.restore();
   }
-  for (let x = -(W.dist % 820); x < V.w; x += 820) cx.drawImage(ART.snow, x, ground - 22, 821, 94);
+  for (let x = -(dist % 820); x < V.w; x += 820) cx.drawImage(ART.snow, x, ground - 22, 821, 94);
   for (const g of W.gifts) if (g.i === only) gift(cx, g.x, g.y, 19, g.i, g.t * 5);
-  for (const c of W.clouds) cx.drawImage(ART.cloud, c.x - W.dist - CLOUD_W * c.s / 2, cloudY(c) - CLOUD_H * c.s / 2 - 6, CLOUD_W * c.s, CLOUD_H * c.s);
+  for (const c of W.clouds) cx.drawImage(ART.cloud, c.x - dist - CLOUD_W * c.s / 2, cloudY(c) - CLOUD_H * c.s / 2 - 6, CLOUD_W * c.s, CLOUD_H * c.s);
   if (!['results', 'photo', 'ready'].includes(S.mode)) for (const p of who) {
-    const home = S.mode === 'home', tall = V.top < -300, big = tall ? 2.5 : 1.5, x = home ? (V.w > 1150 ? V.w * .67 : V.w * .4) : px(), y = home ? (tall ? V.top + 280 + p.y * .7 : p.y + 60) : p.y;
+    const home = S.mode === 'home', tall = V.top < -300, big = tall ? 2.5 : 1.5, x = home ? (V.w > 1150 ? V.w * .67 : V.w * .4) : px(), y = home ? (tall ? V.top + 280 + p.y * .7 : p.y + 60) : p.y - hop(p);
     if (p.stun > 0 && Math.sin(W.t * 30) > .5) cx.globalAlpha = .45;
     cx.save(); if (home) { cx.translate(x, y); cx.scale(big, big); cx.translate(-x, -y); }
     for (let k = 1; k < 9; k++) star(cx, x - 100 - k * 17, y + 84 + Math.sin(W.t * 4 + k) * 9, 8 - k * .7, k % 2 ? '#ffd257' : '#fff');
+    if (p.boost > .1) for (let k = 0; k < 7; k++) { const ly = y - 95 + k * 30, lx = x - 120 - (W.t * 900 + k * 137) % 170; cx.globalAlpha = p.boost * .8; rr(cx, lx, ly, 90, 5, 2, '#fff'); cx.globalAlpha = 1; }
+    if (p.jump > 0) { cx.strokeStyle = '#ffd257'; cx.lineWidth = 6; cx.globalAlpha = .8; cx.beginPath(); cx.ellipse(x + 40, y, 175, 135, 0, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
     drawTeam(cx, p.i, x, y, W.t, { tilt: p.tilt, dizzy: p.stun > 0 }); cx.restore(); cx.globalAlpha = 1;
   }
   if (S.mode !== 'home' && S.mode !== 'results') for (const h of W.houses) {
     if (h.chim) for (const p of who) if (!h.got[p.i]) {
-      const near = (S.mode === 'play' || (S.mode === 'learn' && p.step === 2)) && target(p) === h, m = mouthX(h), s = near ? 1.45 : 1, y = mouthY(h) - 34 + Math.sin(W.t * 7) * 6;
+      const near = (S.mode === 'play' || (S.mode === 'learn' && p.step === 2)) && target(p) === h, m = mouthX(h, who[0]), s = near ? 1.45 : 1, y = mouthY(h) - 34 + Math.sin(W.t * 7) * 6;
       cx.save(); cx.translate(m, y); cx.scale(s, s); path(cx, 'M-9 -30H9V-10H20L0 12L-20 -10H-9Z', near ? '#ffd257' : COLORS[p.i], '#fff', 4); cx.restore();
       if (near) label(cx, S.touch ? 'Tap!' : 'Clap!', m, y - 64, 38, '#ffd257');
     }
   }
   for (const f of W.fx) if (f.i === only) f.text ? label(cx, f.text, f.x, f.y, f.text.startsWith('Level') ? 90 : 46, f.col) : ell(cx, f.x, f.y, f.r, f.r, f.col);
+  if (S.mode === 'play') for (const p of who) {
+    if (p.fast) label(cx, 'Fast!', px() - 20, p.y - hop(p) + 138, 34, '#ffd257');
+    else if (level() < 3 && p.jump <= 0 && p.rest <= 0 && p.stun <= 0 && danger(p)) label(cx, 'Jump!', px() + 215, p.y - 95, 46, '#ff8d7a');
+  }
+  if (S.touch && ['play', 'learn'].includes(S.mode)) for (const b of BUTTONS) { const on = b.id === 'fast' ? who[0].fast : who[0].jump > 0; ell(cx, b.x, b.y, b.r, b.r, on ? '#ffd257' : '#0d1f49d0'); label(cx, b.text, b.x, b.y, 30, '#fff'); }
   if (S.mode === 'learn') lesson(who[0]);
 }
 function hud(two) {
@@ -231,35 +246,43 @@ function hud(two) {
 }
 
 /* ---------- practice: learn the three moves by doing them ---------- */
-const LESSONS = [['Fly up', 'Raise both arms high', 'Slide your finger up'], ['Fly down', 'Put both arms down', 'Slide your finger down'], ['Drop a gift', 'Clap when the arrow turns yellow', 'Tap when the arrow turns yellow']];
+const LESSONS = [['Fly up', 'Lift both arms high', 'Slide your finger up'], ['Fly down', 'Put both arms down', 'Slide your finger down'], ['Drop a gift', 'Clap when the arrow turns yellow', 'Tap when the arrow turns yellow'], ['Jump', 'Jump up with both feet', 'Press the Jump button'], ['Go faster', 'One arm up, one arm down, like Superman', 'Hold the Fast button']], END = LESSONS.length - 1;
 function figure(c, x, y, s, step, t, touch, col = COLORS[0]) { // a little person (or a finger) showing the move
   c.save(); c.translate(x, y); c.scale(s, s); c.lineCap = 'round'; c.lineJoin = 'round'; const q = (1 - Math.cos(t * 3)) / 2, up = step === 0 ? q : 1 - q;
   if (touch) {
-    rr(c, -75, -48, 150, 96, 14, '#0b1a45'); rr(c, -66, -40, 132, 80, 8, '#3a6ab5');
-    const fy = step === 2 ? 12 - q * 14 : 24 - up * 42; if (step === 2 && q < .3) { c.strokeStyle = '#ffd257'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.stroke(); }
-    path(c, `M0 ${fy}V${fy + 48}`, null, '#f3c39d', 22); ell(c, 0, fy - 3, 7, 6, '#ffe3cd');
+    rr(c, -75, -48, 150, 96, 14, '#0b1a45'); rr(c, -66, -40, 132, 80, 8, '#3a6ab5'); const press = step >= 2, bx = step === 3 ? -44 : step === 4 ? -12 : 0;
+    if (step > 2) { ell(c, bx, 14, 17, 17, '#ffd257'); c.font = '900 11px Nunito,sans-serif'; c.fillStyle = '#142a5c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(step === 3 ? 'Jump' : 'Fast', bx, 5); }
+    const fy = press ? (step > 2 ? 22 : 12) - q * 10 : 24 - up * 42; if (step === 2 && q < .3) { c.strokeStyle = '#ffd257'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.stroke(); }
+    path(c, `M${bx} ${fy}V${fy + 48}`, null, '#f3c39d', 22); ell(c, bx, fy - 3, 7, 6, '#ffe3cd');
   } else {
-    path(c, 'M-13 34L-17 78M13 34L17 78', null, '#22315f', 13); rr(c, -23, -22, 46, 62, 16, col); ell(c, 0, -46, 20, 21, '#f3c39d'); path(c, 'M-21 -52C-16 -78 14 -80 21 -52Z', col); rr(c, -24, -58, 48, 11, 6, '#fff');
+    if (step === 3) { ell(c, 0, 84, 26 - q * 8, 5, '#142a5c40'); c.translate(0, -q * 26); } if (step === 4) c.rotate(.12);
+    const bend = step === 3 ? q * 9 : 0; path(c, `M-13 34L${-17 - bend} ${58 - bend / 2}L${-17 + bend / 2} ${78 - bend}M13 34L${17 + bend} ${58 - bend / 2}L${17 - bend / 2} ${78 - bend}`, null, '#22315f', 13);
+    rr(c, -23, -22, 46, 62, 16, col); ell(c, 0, -46, 20, 21, '#f3c39d'); path(c, 'M-21 -52C-16 -78 14 -80 21 -52Z', col); rr(c, -24, -58, 48, 11, 6, '#fff');
     ell(c, -7, -43, 2.5, 3, '#20130c'); ell(c, 7, -43, 2.5, 3, '#20130c'); path(c, 'M-7 -35Q0 -29 7 -35', null, '#20130c', 2.5);
-    for (const m of [-1, 1]) { const a = step === 2 ? null : (-1.2 + up * 2.5), ex = step === 2 ? m * (24 + q * 16) : m * (20 + Math.cos(a) * 28), ey = step === 2 ? 6 : -12 - Math.sin(a) * 28, hx = step === 2 ? m * (4 + q * 48) : m * (20 + Math.cos(a) * 56), hy = step === 2 ? -10 : -12 - Math.sin(a) * 56; path(c, `M${m * 19} -12L${ex} ${ey}L${hx} ${hy}`, null, col, 12); ell(c, hx, hy, 9, 9, '#ffd257'); }
-    if (step === 2 && q < .25) path(c, 'M0 -34V-46M-16 -28L-24 -38M16 -28L24 -38', null, '#fff', 4);
+    for (const m of [-1, 1]) {
+      const clap = step === 2, a = step === 3 ? -1 : step === 4 ? (m > 0 ? 1.35 : -1.35) : -1.25 + up * 2.6;
+      const ex = clap ? m * (24 + q * 16) : m * (20 + Math.cos(a) * 28), ey = clap ? 6 : -12 - Math.sin(a) * 28, hx = clap ? m * (4 + q * 48) : m * (20 + Math.cos(a) * 56), hy = clap ? -10 : -12 - Math.sin(a) * 56;
+      path(c, `M${m * 19} -12L${ex} ${ey}L${hx} ${hy}`, null, col, 12); ell(c, hx, hy, 9, 9, '#ffd257');
+    }
+    if (step === 2 && q < .25) path(c, 'M0 -34V-46M-16 -28L-24 -38M16 -28L24 -38', null, '#ffb52e', 4);
+    if (step === 4) path(c, `M${-52 - q * 8} -34H-34M${-60 - q * 8} 34H-36M${-54 - q * 8} 56H-34`, null, '#8fb0e8', 5);
   }
   c.restore();
 }
 function lesson(p) {
-  const w = clamp(V.w - 345, 340, 500), h = 190, x = V.w - w - 20, y = V.top + (V.w > 900 ? 120 : 130), done = p.step > 2;
-  rr(cx, x, y, w, h, 26, '#fff8ec'); if (done) { label(cx, 'Well done!', x + w / 2, y + 70, 56, '#22a45d', 'center', '#fff'); label(cx, S.n === 2 && P.some(q => q.step < 3) ? 'Wait for your friend' : 'Watch out for clouds and tall chimneys', x + w / 2, y + 130, w > 460 ? 25 : 18, '#142a5c', 'center', '#fff8ec'); return; }
+  const w = clamp(V.w - 345, 340, 500), h = 216, x = V.w - w - 20, y = V.top + (V.w > 900 ? 120 : 130), done = p.step > END;
+  rr(cx, x, y, w, h, 26, '#fff8ec'); if (done) { label(cx, 'Well done!', x + w / 2, y + 70, 56, '#22a45d', 'center', '#fff'); label(cx, S.n === 2 && P.some(q => q.step <= END) ? 'Wait for your friend' : 'Jump over clouds and tall chimneys', x + w / 2, y + 130, w > 460 ? 25 : 18, '#142a5c', 'center', '#fff8ec'); return; }
   const [head, body, tap] = LESSONS[p.step], tx = x + 170; figure(cx, x + 88, y + 98, .95, p.step, W.t, S.touch, COLORS[p.i]);
   label(cx, head, tx, y + 48, 42, COLORS[0], 'left', '#fff8ec'); cx.font = '900 27px Nunito,sans-serif'; cx.fillStyle = '#142a5c'; cx.textAlign = 'left';
   let line = '', ly = y + 92; for (const word of (S.touch ? tap : body).split(' ')) { if (cx.measureText(line + word).width > w - 190) { cx.fillText(line, tx, ly); line = ''; ly += 32; } line += word + ' '; } cx.fillText(line, tx, ly);
-  for (let k = 0; k < 3; k++) ell(cx, tx + 10 + k * 28, y + h - 22, 8, 8, k < p.step ? '#22a45d' : k === p.step ? '#ffb52e' : '#cfd8ea');
+  for (let k = 0; k <= END; k++) ell(cx, tx + 10 + k * 28, y + h - 22, 8, 8, k < p.step ? '#22a45d' : k === p.step ? '#ffb52e' : '#cfd8ea');
 }
 function learnStep(p, dt) {
-  p.age = (p.age || 0) + dt; if (p.step > 2) return;
-  if (p.age > .8 && ((p.step === 0 && p.y < 215) || (p.step === 1 && p.y > 345) || (p.step === 2 && p.score > 0))) { p.step++; p.age = 0; sfx('score'); if (P.every(q => q.step > 2)) { const me = run; setTimeout(() => { if (me === run && S.mode === 'learn') countdown(); }, 2600); } }
+  p.age = (p.age || 0) + dt; if (p.step > END) return;
+  if (p.age > .8 && ((p.step === 0 && p.y < 215) || (p.step === 1 && p.y > 345) || (p.step === 2 && p.score > 0) || (p.step === 3 && p.leaps > p.seenLeaps) || (p.step === 4 && p.boost > .85))) { p.step++; p.age = 0; p.seenLeaps = p.leaps || 0; p.leaps ||= 0; sfx('score'); if (P.every(q => q.step > END)) { const me = run; setTimeout(() => { if (me === run && S.mode === 'learn') countdown(); }, 2600); } }
 }
 function begin() { // practice before the first game only
-  if (S.learned) return countdown(); run++; show('learn'); resetWorld(false); P.forEach(p => { p.step = 0; p.y = p.aim = 300; }); S.learned = true; music(true);
+  if (S.learned) return countdown(); run++; show('learn'); resetWorld(false); P.forEach(p => { p.step = 0; p.leaps = 0; p.seenLeaps = 0; p.y = p.aim = 300; }); S.learned = true; music(true);
 }
 
 /* ---------- motion camera ---------- */
@@ -296,22 +319,29 @@ const feedSize = () => V.rot ? [video.videoHeight, video.videoWidth] : [video.vi
 function readPeople(now) {
   if (!pose || !camOn() || !['play', 'ready', 'results', 'count', 'learn'].includes(S.mode)) return;
   if (now - lastPose < 55 || video.readyState < 2 || video.currentTime === lastVid) return;
-  lastPose = now; lastVid = video.currentTime; let r;
+  lastPose = now; lastVid = video.currentTime; let r; for (const p of P) if (now - p.seen > 500) p.hero = 0;
   try { r = pose.detectForVideo(feed(), now); } catch (e) { console.warn(e); return; }
   const [fw, fh] = feedSize(), asp = fw / fh;
   people = r.landmarks.map(l => {
     const mid = (a, b) => ({ x: (l[a].x + l[b].x) / 2, y: (l[a].y + l[b].y) / 2 }), sh = mid(11, 12), hip = mid(23, 24), wr = mid(15, 16);
     const torso = Math.max(.04, hip.y - sh.y), shW = Math.max(Math.abs(l[11].x - l[12].x) * asp, torso * .45);
     const seen = (l[15].visibility ?? 1) > .35 && (l[16].visibility ?? 1) > .35;
-    return { l, x: 1 - sh.x, lift: (hip.y - wr.y) / torso, gap: Math.hypot((l[15].x - l[16].x) * asp, l[15].y - l[16].y) / shW, up: l[15].y < l[0].y || l[16].y < l[0].y, seen, size: torso };
+    return { l, x: 1 - sh.x, lift: (hip.y - wr.y) / torso, gap: Math.hypot((l[15].x - l[16].x) * asp, l[15].y - l[16].y) / shW, hero: Math.max((hip.y - l[15].y), (hip.y - l[16].y)) / torso > 1.35 && Math.min((hip.y - l[15].y), (hip.y - l[16].y)) / torso < .65, sy: sh.y, hy: hip.y, up: l[15].y < l[0].y || l[16].y < l[0].y, seen, size: torso };
   });
   // drop double detections of one person
   people = people.filter((a, i) => !people.some((b, j) => j < i && Math.abs(a.x - b.x) < .08)).sort((a, b) => b.size - a.size).slice(0, S.n).sort((a, b) => a.x - b.x);
   if (S.n === 2 && people.length === 2) { people[0].who = 0; people[1].who = 1; }
   else people.forEach(q => { q.who = S.n === 1 ? 0 : (Math.abs(q.x - (P[0]?.cx ?? .25)) <= Math.abs(q.x - (P[1]?.cx ?? .75)) ? 0 : 1); });
   for (const q of people) {
-    const p = P[q.who]; if (!p) continue; p.cx = q.x; p.seen = now; if (!q.seen) continue;
-    if (['play', 'learn'].includes(S.mode) && !(p.touchAt > now - 1500)) p.aim = LOW - (LOW - HIGH) * clamp((q.lift - .1) / 1.6, 0, 1); // hands at hips = low, above head = high
+    const p = P[q.who]; if (!p) continue; const gone = now - p.seen, el = Math.min(.2, gone / 1000); p.cx = q.x; p.seen = now;
+    // jump: hips and shoulders both rise quickly above where they normally are
+    if (p.hy === undefined || gone > 700) { p.hy = q.hy; p.sy = q.sy; p.landed = false; }
+    const riseH = (p.hy - q.hy) / q.size, riseS = (p.sy - q.sy) / q.size;
+    if (riseH > .22 && riseS > .2) { if (p.landed) { p.landed = false; leap(q.who); } } else if (riseH < .1) p.landed = true;
+    const ease = Math.min(1, el * (riseH > .1 ? .6 : 3)); p.hy += (q.hy - p.hy) * ease; p.sy += (q.sy - p.sy) * ease;
+    if (!q.seen) { p.hero = 0; continue; }
+    p.hero = q.hero ? (p.hero || 0) + el : 0; // superman pose: one arm up, the other down
+    if (!q.hero && ['play', 'learn'].includes(S.mode) && !(p.touchAt > now - 1500)) p.aim = LOW - (LOW - HIGH) * clamp((q.lift - .1) / 1.6, 0, 1); // hands at hips = low, above head = high
     if (q.gap < .6 && p.open) { p.open = false; drop(q.who); } else if (q.gap > .95) p.open = true;
   }
 }
@@ -434,14 +464,14 @@ $('mute').onclick = () => { S.muted = !S.muted; $('mute').textContent = S.muted 
 const fingers = new Map();
 const owner = x => S.n === 1 ? 0 : x < V.W / 2 ? 0 : 1;
 const live = () => S.mode === 'play' || S.mode === 'learn';
-cv.addEventListener('pointerdown', e => { if (!live()) return; const [ax, ay] = toApp(e), i = owner(ax); try { cv.setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, { i, y: ay, aim: P[i].aim, t: performance.now(), moved: 0 }); });
-cv.addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (!f || !P[f.i]) return; const d = toApp(e)[1] - f.y; f.moved = Math.max(f.moved, Math.abs(d)); if (f.moved > 8) { P[f.i].aim = clamp(f.aim + d / V.H * 720 * 1.5, HIGH, LOW); P[f.i].touchAt = performance.now(); } });
-const lift = e => { const f = fingers.get(e.pointerId); fingers.delete(e.pointerId); if (f && e.type === 'pointerup' && f.moved < 12 && performance.now() - f.t < 400) drop(f.i); };
+cv.addEventListener('pointerdown', e => { if (!live()) return; const [ax, ay] = toApp(e), i = owner(ax), wx = ax / V.W * V.full - (split() && i ? V.w : 0), wy = V.top + ay / V.H * (720 - V.top), b = S.touch && BUTTONS.find(b => Math.hypot(b.x - wx, b.y - wy) < b.r + 10); try { cv.setPointerCapture(e.pointerId); } catch {} if (b) { fingers.set(e.pointerId, { i, btn: b.id }); if (b.id === 'jump') leap(i); else P[i].touchFast = true; return; } fingers.set(e.pointerId, { i, y: ay, aim: P[i].aim, t: performance.now(), moved: 0 }); });
+cv.addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (!f || f.btn || !P[f.i]) return; const d = toApp(e)[1] - f.y; f.moved = Math.max(f.moved, Math.abs(d)); if (f.moved > 8) { P[f.i].aim = clamp(f.aim + d / V.H * 720 * 1.5, HIGH, LOW); P[f.i].touchAt = performance.now(); } });
+const lift = e => { const f = fingers.get(e.pointerId); fingers.delete(e.pointerId); if (f?.btn) { if (f.btn === 'fast' && P[f.i]) P[f.i].touchFast = false; return; } if (f && e.type === 'pointerup' && f.moved < 12 && performance.now() - f.t < 400) drop(f.i); };
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
-const keys = {}; addEventListener('keydown', e => { if (!live()) return; keys[e.code] = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (e.code === 'Space') drop(0); if (e.code === 'Enter') drop(S.n - 1); });
+const keys = {}; addEventListener('keydown', e => { if (!live()) return; keys[e.code] = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (e.code === 'Space') drop(0); if (e.code === 'KeyA') leap(0); if (e.code === 'ArrowLeft') leap(S.n - 1); if (e.code === 'Enter') drop(S.n - 1); });
 addEventListener('keyup', e => { delete keys[e.code]; });
 function readKeys(dt) {
-  if (!live()) return; const mv = (i, d) => { P[i].aim = clamp(P[i].aim + d * 520 * dt, HIGH, LOW); P[i].touchAt = performance.now(); }, two = S.n - 1;
+  if (!live()) return; const mv = (i, d) => { P[i].aim = clamp(P[i].aim + d * 520 * dt, HIGH, LOW); P[i].touchAt = performance.now(); }, two = S.n - 1; P.forEach(p => { p.keyFast = false; }); if (keys.KeyD) P[0].keyFast = true; if (keys.ArrowRight) P[two].keyFast = true;
   if (keys.KeyW) mv(0, -1); if (keys.KeyS) mv(0, 1); if (keys.ArrowUp) mv(two, -1); if (keys.ArrowDown) mv(two, 1);
 }
 
@@ -451,7 +481,7 @@ function audio() { if (!ac) { const A = window.AudioContext || window.webkitAudi
 function note(f, at, len, vol, type = 'triangle', to) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + len); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + len); o.connect(g).connect(master); o.start(at); o.stop(at + len); }
 function sfx(k) {
   if (!ac) return; const t = ac.currentTime;
-  if (k === 'drop') note(700, t, .25, .25, 'sine', 250); if (k === 'tick') note(660, t, .15, .3); if (k === 'hit') { note(160, t, .4, .5, 'sawtooth', 50); }
+  if (k === 'drop') note(700, t, .25, .25, 'sine', 250); if (k === 'jump') note(300, t, .3, .3, 'sine', 900); if (k === 'tick') note(660, t, .15, .3); if (k === 'hit') { note(160, t, .4, .5, 'sawtooth', 50); }
   if (k === 'score') [784, 988, 1319].forEach((f, i) => note(f, t + i * .07, .3, .25)); if (k === 'end') [523, 659, 784, 1047].forEach((f, i) => note(f, t + i * .15, .6, .3));
 }
 const E = 659, G = 784, C = 523, D = 587, F = 698;
@@ -469,7 +499,7 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = clamp((now - last) / 1000, .001, .05); last = now;
   readPeople(now); readKeys(dt); step(dt); draw();
   if (S.mode === 'photo') photoFrame();
-  if (!$('helpBox').hidden) document.querySelectorAll('#helpBox canvas').forEach((c, i) => { const g = c.getContext('2d'); g.clearRect(0, 0, 260, 200); figure(g, 130, 105, 1.05, i % 3, W.t, i > 2); });
+  if (!$('helpBox').hidden) document.querySelectorAll('#helpBox canvas').forEach((c, i) => { const g = c.getContext('2d'); g.clearRect(0, 0, 260, 200); figure(g, 130, 108, 1.05, i, W.t, S.touch); });
   if (S.mode === 'ready') {
     const m = $('mirror'); drawMirror(m.getContext('2d'), 0, 0, m.width, m.height);
     if (pose) { $('readyMsg').textContent = readyText(); if (handsReady(dt)) begin(); }
