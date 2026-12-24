@@ -109,14 +109,14 @@ function paintSky() {
 
 /* ---------- the game world ---------- */
 const FLOOR = 720, HIGH = 165, LOW = 395, LANES = [165, 280, 395];
-const W = { t: 0, dist: 0, speed: 260, left: 60, houses: [], clouds: [], gifts: [], fx: [], nextHouse: 0, nextCloud: 0, count: 0, lastTick: 99, stage: 0 };
+const W = { t: 0, dist: 0, speed: 260, left: 60, houses: [], clouds: [], bonus: [], gifts: [], fx: [], nextHouse: 0, nextCloud: 0, count: 0, lastTick: 99, stage: 0 };
 let P = [];
 function newPlayer(i) { return { i, y: 300, aim: 300, tilt: 0, off: 0, jump: 0, rest: 0, fast: false, boost: 0, step: 0, score: 0, hits: 0, stun: 0, cool: 0, seen: 0, hintLost: 0 }; }
 const px = () => split() ? 135 : V.w * .17;
 const level = () => S.diff + W.stage; // 0 is gentle, 4 is wild
 function resetWorld(attract) {
   layout();
-  Object.assign(W, { dist: 0, speed: 150, left: S.len, stage: 0, houses: [], clouds: [], gifts: [], fx: [], nextHouse: -100, nextCloud: 1e9, lastTick: 99, chain: 0 });
+  Object.assign(W, { dist: 0, speed: 150, left: S.len, stage: 0, houses: [], clouds: [], bonus: [], gifts: [], fx: [], nextHouse: -100, nextCloud: 1e9, lastTick: 99, chain: 0 });
   P = [newPlayer(0), newPlayer(1)].slice(0, attract ? 1 : S.n);
 }
 function spawn() {
@@ -129,13 +129,18 @@ function spawn() {
   while (playing && W.nextCloud < ahead + V.w + 300) {
     const tall = W.houses.find(h => h.chim && h.up > 50 && Math.abs(h.x + mouthAt(h) - W.nextCloud) < 270); // always leave a way through
     if (tall) W.nextCloud = tall.x + mouthAt(tall) + 275;
-    const pair = L >= 2 && Math.random() < .2 + .07 * L, sway = !pair && L >= 1 && Math.random() < .25 + .15 * L ? rand(30, 35 + 14 * L) : 8;
-    const add = (y, s) => W.clouds.push({ x: W.nextCloud + rand(-15, 15), y, s, sway, ph: rand(0, 6), hit: [false, false] });
-    if (pair) { add(150, .85); add(405, .85); } else add(rand(150 + sway / 2, 405 - sway / 2), rand(.75, .95 + .08 * L));
-    W.nextCloud += rand(760, 960) - 70 * L;
+    if (Math.random() < .65 - .1 * S.diff) { // a flying gift to catch, sometimes two in a row
+      const y = rand(170, 380), two = Math.random() < .35; for (let q = 0; q < (two ? 2 : 1); q++) W.bonus.push({ x: W.nextCloud + q * 120, y, ph: rand(0, 6), got: [false, false] });
+    } else {
+      const pair = L >= 3 && Math.random() < .2, sway = !pair && L >= 2 && Math.random() < .3 ? rand(20, 45) : 8;
+      const add = (y, s) => W.clouds.push({ x: W.nextCloud, y, s, sway, ph: rand(0, 6), hit: [false, false] });
+      if (pair) { add(150, .55); add(405, .55); } else add(rand(150 + sway / 2, 405 - sway / 2), rand(.52, .62 + .04 * L));
+    }
+    W.nextCloud += rand(780, 960) - 50 * L;
   }
-  W.houses = W.houses.filter(h => h.x > behind - 400); W.clouds = W.clouds.filter(c => c.x > behind - 300);
+  W.houses = W.houses.filter(h => h.x > behind - 400); W.clouds = W.clouds.filter(c => c.x > behind - 300); W.bonus = W.bonus.filter(c => c.x > behind - 300);
 }
+const bonusY = b => b.y + Math.sin(W.t * 2.2 + b.ph) * 10;
 const cloudY = c => c.y + Math.sin(W.t * 1.5 + c.ph) * c.sway;
 const distOf = p => W.dist + p.off, hop = p => p.jump > 0 ? Math.sin((1 - p.jump / JUMP) * Math.PI) * 120 : 0, JUMP = .95, FAST = 1.7;
 const mouthAt = h => h.flip ? HOUSE - MOUTH[h.v] : MOUTH[h.v], mouthX = (h, p) => h.x + mouthAt(h) - distOf(p), MOUTH_Y = FLOOR - 32 - HOUSE + 34, mouthY = h => MOUTH_Y - h.up;
@@ -171,6 +176,10 @@ function step(dt) {
     if (learning) learnStep(p, dt);
     const bump = () => { p.stun = 1.3; p.hits++; const lost = p.score > 0; if (lost) p.score--; pop(p.i, px() + 40, p.y - 120, T(lost ? 'Ouch! -1' : 'Ouch!'), '#ffb3b3'); burst(p.i, px() + 60, p.y, ['#ccd4f0', '#a5aed6', '#fff']); sfx('hit'); };
     if (playing && p.stun <= 0 && p.jump <= 0) for (const h of W.houses) if (h.chim && Math.abs(mouthX(h, p) - px()) < 45 && p.y + 45 > mouthY(h)) { bump(); break; }
+    if (playing) for (const b of W.bonus) {
+      if (b.got[p.i]) continue; const X = b.x - distOf(p) - px(), Y = bonusY(b) - (p.y - hop(p));
+      if (X > -100 && X < 190 && Math.abs(Y) < 95) { b.got[p.i] = true; p.score++; pop(p.i, px() + 60, p.y - 130, '+1', '#ffd257'); burst(p.i, px() + X, bonusY(b), ['#ffd257', '#fff', COLORS[p.i]]); sfx('score'); }
+    }
     if (playing && p.stun <= 0) for (const c of W.clouds) {
       if (c.hit[p.i]) continue; const X = c.x - distOf(p), Y = cloudY(c);
       const hitAt = (ox, oy, r) => ((px(p.i) + ox - X) / (88 * c.s + r)) ** 2 + ((p.y + oy - Y) / (44 * c.s + r)) ** 2 < 1;
@@ -225,6 +234,11 @@ function pane(who) {
   for (let x = -(dist % 820); x < V.w; x += 820) cx.drawImage(ART.snow, x, ground - 22, 821, 94);
   for (const g of W.gifts) if (g.i === only) gift(cx, g.x, g.y, 19, g.i, g.t * 5);
   for (const c of W.clouds) cx.drawImage(ART.cloud, c.x - dist - CLOUD_W * c.s / 2, cloudY(c) - CLOUD_H * c.s / 2 - 6, CLOUD_W * c.s, CLOUD_H * c.s);
+  for (const b of W.bonus) if (!b.got[only]) {
+    const x = b.x - dist, y = bonusY(b); if (x > V.w + 100) continue;
+    ell(cx, x, y, 62, 62, '#ffe9a02e'); ell(cx, x, y, 48, 48, '#ffe9a04d'); gift(cx, x, y, 28, b.ph > 3 ? 1 : 0, W.t * 2 + b.ph);
+    for (let q = 0; q < 3; q++) { const a = W.t * 1.6 + q * TAU / 3; star(cx, x + Math.cos(a) * 58, y + Math.sin(a) * 58, 8, '#ffd257'); }
+  }
   if (!['results', 'photo', 'ready'].includes(S.mode)) for (const p of who) {
     const home = S.mode === 'home', tall = V.top < -300, big = tall ? 2.5 : 1.5, x = home ? (V.w > 1150 ? V.w * .67 : V.w * .4) : px(), y = home ? (tall ? V.top + 280 + p.y * .7 : p.y + 60) : p.y - hop(p);
     if (p.stun > 0 && Math.sin(W.t * 30) > .5) cx.globalAlpha = .45;
@@ -287,7 +301,7 @@ function figure(c, x, y, s, step, t, touch, col = COLORS[0]) { // a little perso
 }
 function lesson(p) {
   const w = clamp(V.w - 345, 340, 500), h = 216, x = V.w - w - 20, y = V.top + (V.w > 900 ? 120 : 130), done = p.step > END;
-  rr(cx, x, y, w, h, 26, '#fff8ec'); if (done) { label(cx, T('Well done!'), x + w / 2, y + 70, 56, '#22a45d', 'center', '#fff'); label(cx, T(S.n === 2 && P.some(q => q.step <= END) ? 'Wait for your friend' : 'Jump over clouds and tall chimneys'), x + w / 2, y + 130, w > 460 ? 25 : 18, '#142a5c', 'center', '#fff8ec'); return; }
+  rr(cx, x, y, w, h, 26, '#fff8ec'); if (done) { label(cx, T('Well done!'), x + w / 2, y + 70, 56, '#22a45d', 'center', '#fff'); label(cx, T(S.n === 2 && P.some(q => q.step <= END) ? 'Wait for your friend' : 'Catch flying gifts, avoid the clouds'), x + w / 2, y + 130, w > 460 ? 25 : 18, '#142a5c', 'center', '#fff8ec'); return; }
   const [head, body, tap] = LESSONS[p.step].map(k => T(k)), tx = x + 170; figure(cx, x + 88, y + 98, .95, p.step, W.t, S.touch, COLORS[p.i]);
   label(cx, head, tx, y + 48, 42, COLORS[0], 'left', '#fff8ec'); cx.font = `900 27px ${BODY}`; cx.fillStyle = '#142a5c'; cx.textAlign = 'left';
   let line = '', ly = y + 92; for (const word of (S.touch ? tap : body).match(/[\u2e80-\uffef][，。」！]*|[^\s\u2e80-\uffef]+\s*/g)) { if (cx.measureText((line + word).trimEnd()).width > w - 190) { cx.fillText(line, tx, ly); line = ''; ly += 32; } line += word; } cx.fillText(line, tx, ly);
@@ -455,11 +469,11 @@ async function countdown() {
   if (me === run && S.mode === 'count') { W.left = S.len; W.clouds = []; show('play'); W.houses = W.houses.filter(h => h.x < W.dist + V.w); W.nextHouse = Math.max(...W.houses.map(h => h.x)) + 360; W.nextCloud = W.dist + V.w + 300; }
 }
 function finish() {
-  music(false); sfx('end'); const [a, b] = P; let best = 0; try { best = +localStorage.getItem('sleigh-best-' + S.len + '-' + S.diff) || 0; } catch {}
+  music(false); sfx('end'); const [a, b] = P; let best = 0; try { best = +localStorage.getItem('sleigh-best2-' + S.len + '-' + S.diff) || 0; } catch {}
   const top = Math.max(...P.map(p => p.score)); $('resT').textContent = !b ? T('{n} gifts delivered!', a.score) : a.score === b.score ? T('It is a tie!') : T('Player {n} wins!', a.score > b.score ? 1 : 2);
   $('podium').replaceChildren(...P.map(p => { const d = document.createElement('div'), n = document.createElement('b'), s = headOf(p.i), c = mk(HEAD_W, HEAD_H); c.getContext('2d').drawImage(s, 0, 0); n.textContent = p.score; d.append(c, n); return d; }));
-  $('resP').textContent = (top > best ? T('New best score! ') : best ? T('Best score: {n}. ', best) : '') + (camOn() ? T('Raise a hand to play again.') : ''); if (top > best) try { localStorage.setItem('sleigh-best-' + S.len + '-' + S.diff, top); } catch {}
-  W.clouds = []; W.gifts = []; W.fx = []; W.nextCloud = 1e9; show('results'); hold = -2.5; S.lock?.release?.().catch?.(() => {});
+  $('resP').textContent = (top > best ? T('New best score! ') : best ? T('Best score: {n}. ', best) : '') + (camOn() ? T('Raise a hand to play again.') : ''); if (top > best) try { localStorage.setItem('sleigh-best2-' + S.len + '-' + S.diff, top); } catch {}
+  W.clouds = []; W.bonus = []; W.gifts = []; W.fx = []; W.nextCloud = 1e9; show('results'); hold = -2.5; S.lock?.release?.().catch?.(() => {});
 }
 function goHome() { run++; music(false); closeCam(); show('home'); resetWorld(true); $('msg').textContent = ''; }
 for (const [id, key] of [['pickN', 'n'], ['pickT', 'len'], ['pickD', 'diff']]) $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; S[key] = +b.dataset.v; for (const q of $(id).children) q.setAttribute('aria-pressed', q === b); };

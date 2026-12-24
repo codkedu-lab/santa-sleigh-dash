@@ -1,5 +1,5 @@
 // Keeps a full copy of the game on the phone so it plays without internet. Change V when any file changes.
-const V = 'santa-3';
+const V = 'santa-4';
 const FILES = [
  "./",
  "index.html",

@@ -1,6 +1,6 @@
 // Words of the game. English is the key; add or fix a translation on the right. {n} is filled in by the game.
 export const ZH = {
-  'Merry Christmas': '聖誕快樂', 'Fly with your arms, clap to drop gifts, jump over clouds!': '揮動雙臂飛行，拍手送禮物，跳起避開烏雲！',
+  'Merry Christmas': '聖誕快樂', 'Fly with your arms, catch gifts, clap over chimneys, avoid clouds!': '揮動雙臂飛行，接住禮物，在煙囪上拍手，避開烏雲！',
   '1 player': '1 位玩家', '2 players': '2 位玩家', '60 sec': '60 秒', '90 sec': '90 秒', 'Easy': '簡單', 'Normal': '普通', 'Hard': '困難',
   'Play with camera': '用鏡頭玩', 'Play by touch': '用手指玩', 'How to play': '玩法說明', 'Got it': '明白了',
   "Turn your phone sideways. For the TV, switch off the phone's rotation lock.": '請把手機打橫。要投放到電視，請先關閉手機的螢幕旋轉鎖定。',
@@ -15,7 +15,7 @@ export const ZH = {
   'Jump with both feet, over a cloud or tall chimney': '雙腳跳起，越過烏雲或高煙囪', 'Superman: one arm up, one arm down': '超人姿勢：一手舉高，一手放下',
   'Clap when the arrow turns yellow': '箭頭變黃時拍手', 'Jump up with both feet': '雙腳一起跳起', 'One arm up, one arm down, like Superman': '像超人一樣，一手舉高，一手放下',
   'Slide your finger up': '手指向上滑', 'Slide your finger down': '手指向下滑', 'Tap when the arrow turns yellow': '箭頭變黃時輕按螢幕', 'Press the Jump button': '按「跳躍」鍵', 'Hold the Fast button': '按住「加速」鍵',
-  'A gift in a chimney is +1. Hitting a cloud or a tall chimney is -1. Going faster brings more chimneys, but it is harder. There are 3 levels.': '禮物送進煙囪得 1 分，撞到烏雲或高煙囪扣 1 分。加速會遇到更多煙囪，但也更難。遊戲共有 3 關。',
+  'A gift in a chimney is +1. Catching a flying gift is +1. Hitting a cloud or a tall chimney is -1. Going faster brings more chimneys, but it is harder. There are 3 levels.': '禮物送進煙囪得 1 分，接住空中的禮物也得 1 分。撞到烏雲或高煙囪扣 1 分。加速會遇到更多煙囪，但也更難。遊戲共有 3 關。',
   'Play by touch:': '用手指玩：', 'slide your finger up or down to fly, tap to drop a gift, and use the Jump and Fast buttons.': '手指上下滑動來飛行，輕按螢幕送禮物，並使用「跳躍」和「加速」鍵。',
   'Show it on the TV, iPhone:': '投放到電視，iPhone：', 'Control Centre, Screen Mirroring, pick your TV.': '打開控制中心，按「螢幕鏡像輸出」，再選擇電視。', 'Android:': 'Android：',
   'swipe down, Cast or Smart View, pick your TV. Use the same Wi-Fi, or an HDMI adapter.': '從頂部向下滑，按「投放」或 Smart View，再選擇電視。手機和電視要用同一個 Wi-Fi，或使用 HDMI 轉接器。',
@@ -32,5 +32,5 @@ export const ZH = {
   'No camera was found. You can still play by touch.': '找不到相機，你仍然可以用手指玩。',
   'Saving the game to this phone…': '正在把遊戲存到手機…', 'Ready to play without internet.': '可以離線玩了。', 'Saved! Now tap Share or the menu, then Add to Home Screen. It will play without internet.': '已儲存！請按「分享」或選單，再按「加入主畫面」，之後不用上網也能玩。',
   'Ouch!': '哎呀！', 'Ouch! -1': '哎呀！-1', 'Missed': '沒送中', 'Nice jump!': '跳得好！', 'Level {n}': '第 {n} 關', 'Level {n}!': '第 {n} 關！', 'Tap!': '輕按！', 'Clap!': '拍手！', 'Jump!': '跳！', 'Fast!': '加速！', 'Go!': '出發！',
-  'Well done!': '做得好！', 'Wait for your friend': '請等等你的朋友', 'Jump over clouds and tall chimneys': '記得跳過烏雲和高煙囪',
+  'Well done!': '做得好！', 'Wait for your friend': '請等等你的朋友', 'Catch flying gifts, avoid the clouds': '接住空中的禮物，避開烏雲',
 };

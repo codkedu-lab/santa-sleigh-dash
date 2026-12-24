@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Santa sleigh dash</title>
-<meta name="claude:search" content="A Christmas motion game for one or two players, made for a phone mirrored to a TV. Players take a selfie, become Santa in a sleigh, raise their arms to fly over a snowy night village drawn in a soft 3D storybook style, dodge grumpy clouds and tall chimneys over three levels and clap to drop gifts into chimneys, jump over obstacles, strike a superman pose to go faster before time runs out. Two players race side by side on a split screen. Also plays by touch or keyboard. In English and Traditional Chinese. Similar to a body-controlled endless runner or a Kinect party game.">
+<meta name="claude:search" content="A Christmas motion game for one or two players, made for a phone mirrored to a TV. Players take a selfie, become Santa in a sleigh, raise their arms to fly over a snowy night village drawn in a soft 3D storybook style, catch flying gifts, dodge grumpy clouds and tall chimneys over three levels and clap to drop gifts into chimneys, jump over obstacles, strike a superman pose to go faster before time runs out. Two players race side by side on a split screen. Also plays by touch or keyboard. In English and Traditional Chinese. Similar to a body-controlled endless runner or a Kinect party game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -76,7 +76,7 @@ li{margin-bottom:5px}
 <section class="screen home-bottom" id="home"><div class="pick" id="pickL" role="group" aria-label="Language / 語言"><button data-v="en" lang="en" aria-pressed="true">English</button><button data-v="zh" lang="zh-Hant" aria-pressed="false">繁體中文</button></div><div class="menu">
   <img id="logo" src="art/logo.webp" alt="WizeFloor: move, play, educate">
   <h1>Merry Christmas</h1>
-  <p>Fly with your arms, clap to drop gifts, jump over clouds!</p>
+  <p>Fly with your arms, catch gifts, clap over chimneys, avoid clouds!</p>
   <div class="row">
     <div class="pick" id="pickN" role="group" aria-label="Players"><button data-v="1" aria-pressed="true">1 player</button><button data-v="2" aria-pressed="false">2 players</button></div>
     <div class="pick" id="pickT" role="group" aria-label="Game time"><button data-v="60" aria-pressed="true">60 sec</button><button data-v="90" aria-pressed="false">90 sec</button></div>
@@ -110,7 +110,7 @@ li{margin-bottom:5px}
 <section class="screen" id="helpBox" hidden><div>
   <h2>How to play <button id="helpClose">Got it</button></h2>
   <div class="moves"><div><canvas width="260" height="200"></canvas><b>Fly up</b>Lift both arms high</div><div><canvas width="260" height="200"></canvas><b>Fly down</b>Put both arms down</div><div><canvas width="260" height="200"></canvas><b>Drop a gift</b>Clap when the arrow over the chimney is yellow</div><div><canvas width="260" height="200"></canvas><b>Jump</b>Jump with both feet, over a cloud or tall chimney</div><div><canvas width="260" height="200"></canvas><b>Go faster</b>Superman: one arm up, one arm down</div></div>
-  <p>A gift in a chimney is +1. Hitting a cloud or a tall chimney is -1. Going faster brings more chimneys, but it is harder. There are 3 levels.</p>
+  <p>A gift in a chimney is +1. Catching a flying gift is +1. Hitting a cloud or a tall chimney is -1. Going faster brings more chimneys, but it is harder. There are 3 levels.</p>
   <p><b>Play by touch:</b> slide your finger up or down to fly, tap to drop a gift, and use the Jump and Fast buttons.</p>
   <p><b>Show it on the TV, iPhone:</b> Control Centre, Screen Mirroring, pick your TV. <b>Android:</b> swipe down, Cast or Smart View, pick your TV. Use the same Wi-Fi, or an HDMI adapter.</p>
   <p>Your photos stay on this phone. They are gone when you close the page.</p>
